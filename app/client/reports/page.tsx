@@ -3,7 +3,12 @@ import { Suspense } from "react";
 
 import dynamic from "next/dynamic";
 
-import NotesViewer from "@/components/NotesViewer";
+// import NotesViewer from "@/components/NotesViewer";
+
+const NotesViewer = dynamic(
+  () => import("@/components/NotesViewer"),
+  { ssr: false }
+);
 
 import {
   getReportMessages,

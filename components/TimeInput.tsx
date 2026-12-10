@@ -7,12 +7,14 @@ type TimeInputProps = {
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  resumeId?: string;
 };
 
 export default function TimeInput({
   value,
   onChange,
   className = "",
+  resumeId,
 }: TimeInputProps) {
   const [time, setTime] = useState(value);
 
@@ -50,6 +52,7 @@ export default function TimeInput({
       <input
         type="text"
         inputMode="numeric"
+        data-resume-id={resumeId}
         value={time}
         placeholder="HH:MM:SS"
         onChange={(e) => handleTextChange(e.target.value)}
@@ -59,6 +62,7 @@ export default function TimeInput({
       <input
         type="time"
         step="1"
+        data-resume-id={resumeId}
         value={validTime}
         onChange={(e) => {
           setTime(e.target.value);

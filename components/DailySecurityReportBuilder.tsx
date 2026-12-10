@@ -190,6 +190,27 @@ const DailySecurityReportBuilder = forwardRef<
       field: string;
     } | null>(null);
 
+// Resume position tracking
+const [lastActiveField, setLastActiveField] = useState<string | null>(null);
+
+const [shouldRestoreResumePosition, setShouldRestoreResumePosition] =
+  useState(false);
+
+const handleResumeFieldFocus = (fieldId: string) => {
+  setLastActiveField(fieldId);
+};
+
+const handleBuilderFocusCapture = (
+  event: React.FocusEvent<HTMLDivElement>
+) => {
+  const target = event.target as HTMLElement;
+  const fieldId = target.dataset.resumeId;
+
+  if (fieldId) {
+    handleResumeFieldFocus(fieldId);
+  }
+};
+
 const [suggestions, setSuggestions] = useState<string[]>([]);
 const [currentWord, setCurrentWord] = useState("");
 
@@ -206,11 +227,24 @@ const [currentWord, setCurrentWord] = useState("");
           setCustomShopName("");
           setShowSecondTable(false);
           setVehicleRows([createEmptyVehicleRow()]);
+          setLastActiveField(null);
+          setShouldRestoreResumePosition(false);
           return;
         }
 
     try {
       const draft = JSON.parse(initialDraftData);
+
+      setLastActiveField(
+        typeof draft.resumePosition?.fieldId === "string"
+          ? draft.resumePosition.fieldId
+          : null
+      );
+
+      setShouldRestoreResumePosition(
+        typeof draft.resumePosition?.fieldId === "string" &&
+        draft.resumePosition.fieldId.length > 0
+      );
 
       const savedShopName = draft.shopName ?? "";
 
@@ -267,6 +301,55 @@ const [currentWord, setCurrentWord] = useState("");
     }
   }, [initialDraftData]);
 
+  // Restore the last active field after the draft form renders
+useEffect(() => {
+  if (!shouldRestoreResumePosition || !lastActiveField || showPreview) {
+    return;
+  }
+
+  let secondFrame = 0;
+
+  const firstFrame = requestAnimationFrame(() => {
+    secondFrame = requestAnimationFrame(() => {
+      const fields = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-resume-id]")
+      );
+
+      const targetField = fields.find(
+        (field) => field.dataset.resumeId === lastActiveField
+      );
+
+      if (!targetField) {
+        return;
+      }
+
+      targetField.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+
+      targetField.focus({ preventScroll: true });
+
+      setShouldRestoreResumePosition(false);
+    });
+  });
+
+  return () => {
+    cancelAnimationFrame(firstFrame);
+
+    if (secondFrame) {
+      cancelAnimationFrame(secondFrame);
+    }
+  };
+}, [
+  shouldRestoreResumePosition,
+  lastActiveField,
+  showPreview,
+  incidents.length,
+  vehicleRows.length,
+  showSecondTable,
+]);
+
     const handleTransliteration = async (
     value: string,
     index: number,
@@ -320,6 +403,9 @@ const [currentWord, setCurrentWord] = useState("");
       fontSize,
       textColor,
       bold,
+      resumePosition: {
+      fieldId: lastActiveField,
+    },
     });
   };
 
@@ -341,7 +427,9 @@ const [currentWord, setCurrentWord] = useState("");
     fontSize,
     textColor,
     bold,
+    lastActiveField,
     onDraftDataChange,
+    
   ]);
 
   useImperativeHandle(
@@ -363,6 +451,7 @@ const [currentWord, setCurrentWord] = useState("");
       fontSize,
       textColor,
       bold,
+      lastActiveField,
     ]
   );
 
@@ -1948,7 +2037,8 @@ const attachPdf = async () => {
     "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800";
 
   return (
-    <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/40 p-4">
+    <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/40 p-4"
+      onFocusCapture={handleBuilderFocusCapture}>
       <h3 className="text-base font-semibold text-slate-800">
         Create Daily Security Report
       </h3>
@@ -1970,6 +2060,7 @@ const attachPdf = async () => {
                 </label>
 
                 <select
+                  data-resume-id="builder-shop-name"
                   value={shopNameMode}
                   onChange={(e) => {
                     const value = e.target.value;
@@ -1998,6 +2089,7 @@ const attachPdf = async () => {
                 {shopNameMode === "Manual Entry" && (
                   <>
                   <input
+                    data-resume-id="builder-custom-shop-name"
                     value={customShopName}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -2035,6 +2127,7 @@ const attachPdf = async () => {
               </label>
               <input
                 type="date"
+                data-resume-id="builder-report-date"
                 value={reportDate}
                 onChange={(e) => setReportDate(e.target.value)}
                 className={inputClass}
@@ -2049,6 +2142,7 @@ const attachPdf = async () => {
              <div className="relative">
                   <input
                     value={period}
+                    data-resume-id="builder-period"
                     onChange={(e) => {
                       const value = e.target.value;
                       setPeriod(value);
@@ -2091,6 +2185,7 @@ const attachPdf = async () => {
                 </label>
                 <select
                   value={columnHeading}
+                  data-resume-id="builder-column-heading"
                   onChange={(e) => setColumnHeading(e.target.value)}
                   className={inputClass}
                 >
@@ -2163,13 +2258,14 @@ const attachPdf = async () => {
                         समय / Time
                       </label>
 
-                      <TimeInput
-                          value={incident.time}
-                          onChange={(value) =>
-                            updateIncident(index, "time", value)
-                          }
-                          className={inputClass}
-                        />
+                     <TimeInput
+                        value={incident.time}
+                        onChange={(value) =>
+                          updateIncident(index, "time", value)
+                        }
+                        className={inputClass}
+                        resumeId={`builder-incident-${index}-time`}
+                      />
 
                     </div>
 
@@ -2179,6 +2275,7 @@ const attachPdf = async () => {
                       </label>
                       <input
                         value={incident.branch}
+                        data-resume-id={`builder-incident-${index}-branch`}
                         onChange={(e) =>
                           updateIncident(index, "branch", e.target.value)
                         }
@@ -2197,6 +2294,7 @@ const attachPdf = async () => {
                             ? "Manual Entry"
                             : incident.details
                         }
+                        data-resume-id={`builder-incident-${index}-details-select`}
                         onChange={(e) =>
                           updateIncident(
                             index,
@@ -2222,6 +2320,7 @@ const attachPdf = async () => {
                             <div className="relative mt-2">
                               <textarea
                                 value={incident.details}
+                                data-resume-id={`builder-incident-${index}-details`}
                                 onChange={(e) => {
                                   const value = e.target.value;
                                   updateIncident(index, "details", value);
@@ -2265,6 +2364,7 @@ const attachPdf = async () => {
                             ? "Manual Entry"
                             : incident.status
                         }
+                        data-resume-id={`builder-incident-${index}-status-select`}
                         onChange={(e) =>
                           updateIncident(
                             index,
@@ -2394,6 +2494,7 @@ const attachPdf = async () => {
                             <td className="border border-slate-300 p-2">
                               <select
                                 value={row.vehicleType}
+                                data-resume-id={`builder-vehicle-${index}-type`}
                                 onChange={(e) => {
                                   const value = e.target.value;
 
@@ -2427,6 +2528,7 @@ const attachPdf = async () => {
                               {row.vehicleType === "Manual Entry" && (
                                 <input
                                   value={row.customVehicleType}
+                                  data-resume-id={`builder-vehicle-${index}-custom-type`}
                                   onChange={(e) =>
                                     updateVehicleRow(
                                       index,
@@ -2445,6 +2547,7 @@ const attachPdf = async () => {
                                 type="number"
                                 min="0"
                                 value={row.inside}
+                                data-resume-id={`builder-vehicle-${index}-inside`}
                                 onChange={(e) =>
                                   updateVehicleRow(
                                     index,
@@ -2462,6 +2565,7 @@ const attachPdf = async () => {
                                 type="number"
                                 min="0"
                                 value={row.outside}
+                                data-resume-id={`builder-vehicle-${index}-outside`}
                                 onChange={(e) =>
                                   updateVehicleRow(
                                     index,

@@ -68,12 +68,13 @@ const [currentWord, setCurrentWord] = useState("");
       setCurrentWord(match ? match[0] : "");
       setSuggestions([]);
     },
-    editorProps: {
-      attributes: {
-        class:
-          "min-h-[120px] w-full px-4 py-3 outline-none text-sm text-slate-700 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1",
-      },
+   editorProps: {
+   attributes: {
+      "data-resume-id": "parent-report-notes",
+      class:
+        "min-h-[120px] w-full px-4 py-3 outline-none text-sm text-slate-700 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1",
     },
+  },
   });
 
   useEffect(() => {

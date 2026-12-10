@@ -82,6 +82,8 @@
 
   "devDependencies": {
 
+    "@next/bundle-analyzer": "^16.5.1",
+
     "@tailwindcss/postcss": "^4",
 
     "@types/html2pdf.js": "^0.10.0",

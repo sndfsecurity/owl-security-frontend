@@ -158,6 +158,7 @@ const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 const autoSaveInProgressRef = useRef(false);
 const autoSavePendingRef = useRef(false);
 const builderDraftDataRef = useRef<string>("");
+const activeResumeFieldRef = useRef<string | null>(null);
 const isRestoringDraftRef = useRef(false);
 const activeDraftIdRef = useRef<number | null>(null);
 
@@ -278,6 +279,7 @@ const [typingLanguage, setTypingLanguage] = useState<TypingLanguage>("en");
 };
  
 const handleContinueDraft = (draft: any) => {
+  activeResumeFieldRef.current = null;
   setActiveDraftId(draft.id);
   activeDraftIdRef.current = draft.id;
 
@@ -335,11 +337,6 @@ const handleContinueDraft = (draft: any) => {
   }
 
   setShowForm(true);
-
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth",
-  });
 };
 
 const scheduleAutoSave = () => {
@@ -355,7 +352,28 @@ const scheduleAutoSave = () => {
 };
 
 const handleBuilderDraftDataChange = (draftData: string) => {
-  builderDraftDataRef.current = draftData;
+  try {
+    const parsedData = JSON.parse(draftData);
+
+    const existingResumePosition = parsedData.resumePosition || {};
+
+    const updatedDraftData = {
+      ...parsedData,
+      resumePosition: {
+        ...existingResumePosition,
+        fieldId:
+          activeResumeFieldRef.current ??
+          existingResumePosition.fieldId ??
+          null,
+      },
+    };
+
+    builderDraftDataRef.current = JSON.stringify(updatedDraftData);
+  } catch (error) {
+    console.error("Failed to update draft resume position:", error);
+    builderDraftDataRef.current = draftData;
+  }
+
   scheduleAutoSave();
 };
 
@@ -368,16 +386,25 @@ const runAutoSave = async () => {
     return;
   }
 
-  const builderData = builderDraftDataRef.current;
-  if (!builderData) return;
+ const builderData = builderDraftDataRef.current;
+if (!builderData) return;
 
-  let parsedBuilderData: any;
+let parsedBuilderData: any;
 
-  try {
-    parsedBuilderData = JSON.parse(builderData);
-  } catch {
-    return;
+try {
+  parsedBuilderData = JSON.parse(builderData);
+
+  if (activeResumeFieldRef.current) {
+    parsedBuilderData.resumePosition = {
+      ...parsedBuilderData.resumePosition,
+      fieldId: activeResumeFieldRef.current,
+    };
   }
+} catch {
+  return;
+}
+
+const updatedBuilderData = JSON.stringify(parsedBuilderData);
 
   const hasContent =
     Boolean(parsedBuilderData.shopName?.trim()) ||
@@ -453,7 +480,7 @@ const runAutoSave = async () => {
       videoUrls: allVideoUrls,
       videoUrl: allVideoUrls[0] || "",
       reportLifecycle: "DRAFT",
-      draftData: builderData,
+      draftData: updatedBuilderData,
     };
 
     let savedDraft;
@@ -539,13 +566,22 @@ const handleSaveDraft = async () => {
 
   let builderData: any;
 
-  try {
-    builderData = JSON.parse(draftData);
-  } catch (error) {
-    console.error("Invalid draft data:", error);
-    alert("Unable to save the draft. Please try again.");
-    return;
+try {
+  builderData = JSON.parse(draftData);
+
+  if (activeResumeFieldRef.current) {
+    builderData.resumePosition = {
+      ...builderData.resumePosition,
+      fieldId: activeResumeFieldRef.current,
+    };
   }
+} catch (error) {
+  console.error("Invalid draft data:", error);
+  alert("Unable to save the draft. Please try again.");
+  return;
+}
+
+const updatedDraftData = JSON.stringify(builderData);
 
   const hasDailyReportContent =
     Boolean(builderData.shopName?.trim()) ||
@@ -617,7 +653,7 @@ const handleSaveDraft = async () => {
       videoUrls: allVideoUrls,
       videoUrl: allVideoUrls[0] || "",
       reportLifecycle: "DRAFT",
-      draftData: draftData,
+      draftData: updatedDraftData,
     };
 
     let savedDraft;
@@ -952,6 +988,7 @@ useEffect(() => {
 
  
   const handleStartNewReport = () => {
+  activeResumeFieldRef.current = null;
 
   setActiveDraftId(null);
   setInitialDraftData(null);
@@ -1045,8 +1082,36 @@ const handleSendMessage = async () => {
   } finally {
     setMessageSending(false);
   }
+
 };
-  
+
+const handleFormFocusCapture = (
+  event: React.FocusEvent<HTMLDivElement>
+) => {
+  const target = event.target as HTMLElement;
+  const fieldId = target.dataset.resumeId;
+
+  if (!fieldId) return;
+
+  activeResumeFieldRef.current = fieldId;
+
+  try {
+    if (builderDraftDataRef.current) {
+      const parsedData = JSON.parse(builderDraftDataRef.current);
+
+      parsedData.resumePosition = {
+        ...parsedData.resumePosition,
+        fieldId,
+      };
+
+      builderDraftDataRef.current = JSON.stringify(parsedData);
+    }
+  } catch (error) {
+    console.error("Failed to update active resume field:", error);
+  }
+
+  scheduleAutoSave();
+};
 
   return (
 
@@ -1225,7 +1290,8 @@ const handleSendMessage = async () => {
 
         {/* Create Report Form */}
         {showForm && (
-          <div className="mb-6 sm:mb-8 animate-slideDown">
+          <div className="mb-6 sm:mb-8 animate-slideDown"
+            onFocusCapture={handleFormFocusCapture}>
 
                 <div className="sticky top-0 z-40 mb-4 flex items-center justify-between rounded-lg border border-blue-200 bg-white p-3 shadow-sm">
                   <span className="text-sm font-semibold text-slate-700">
@@ -1278,6 +1344,7 @@ const handleSendMessage = async () => {
                   </label>
 
                   <select
+                    data-resume-id="parent-shop-name"
                     value={reportShopName}
                     onChange={(e) => {
                       setReportShopName(e.target.value);
@@ -1298,6 +1365,7 @@ const handleSendMessage = async () => {
                   {reportShopName === "Manual Entry" && (
                     <input
                       type="text"
+                      data-resume-id="parent-custom-shop-name"
                       value={reportShopNameCustom}
                       onChange={(e) => {
                         setReportShopNameCustom(e.target.value);
@@ -1316,6 +1384,7 @@ const handleSendMessage = async () => {
                   </label>
 
                   <select
+                    data-resume-id="parent-report-status"
                     value={reportData.status}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1342,6 +1411,7 @@ const handleSendMessage = async () => {
                   </label>
 
                   <select
+                    data-resume-id="parent-report-priority"
                     value={reportData.priority}
                     onChange={(e) => {
                       const value = e.target.value;
@@ -1402,6 +1472,7 @@ const handleSendMessage = async () => {
                       {!selectedPdf ? (
                         <button
                           type="button"
+                          data-resume-id="parent-report-pdf"
                           onClick={() => pdfInputRef.current?.click()}
                           className="w-full sm:w-auto flex items-center justify-center gap-2 border-2 border-dashed border-slate-300 rounded-xl px-5 py-3 text-sm font-semibold text-slate-700 hover:border-blue-500 hover:bg-blue-50 transition-all"
                         >
@@ -1444,6 +1515,7 @@ const handleSendMessage = async () => {
 
                           <button
                             type="button"
+                            data-resume-id="parent-report-pdf"
                             onClick={() => pdfInputRef.current?.click()}
                             className="mt-3 text-sm font-semibold text-blue-600 hover:text-blue-700"
                           >
@@ -1485,6 +1557,7 @@ const handleSendMessage = async () => {
                     </label>
                     <input
                       type="file"
+                      data-resume-id="parent-report-images"
                       ref={imageInputRef}
                       accept="image/*"
                       multiple
@@ -1524,6 +1597,7 @@ const handleSendMessage = async () => {
 
                    <button
                         type="button"
+                        data-resume-id="parent-report-images"
                         onClick={() => setShowImageOptions(true)}
                         disabled={
                           draftImageUrls.length + selectedImages.length >= 5
@@ -1614,6 +1688,7 @@ const handleSendMessage = async () => {
                     <input
                         ref={videoInputRef}
                         type="file"
+                        data-resume-id="parent-report-videos"
                         accept="video/*"
                         multiple
 
@@ -1659,6 +1734,7 @@ const handleSendMessage = async () => {
                    <button
                       type="button"
                       onClick={() => setShowVideoOptions(true)}
+                      data-resume-id="parent-report-videos"
                       disabled={
                         draftVideoUrls.length + selectedVideos.length >= 5
                       }
