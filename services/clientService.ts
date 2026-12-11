@@ -1,4 +1,5 @@
 import API_BASE_URL from "./api";
+import { handleClientUnauthorized } from "./clientAuth";
 
 export async function getClients() {
   const token = localStorage.getItem("token");
@@ -13,9 +14,15 @@ export async function getClients() {
     }
   );
 
-  if (!response.ok) {
-    throw new Error("Failed to fetch clients");
+ if (!response.ok) {
+  if (handleClientUnauthorized(response)) {
+    throw new Error("Client session expired or account inactive");
   }
+
+  if (response.status === 404) return null;
+
+  throw new Error("Failed to fetch client");
+}
 
   return response.json();
 }
@@ -126,14 +133,21 @@ export async function getClientByUserId(
   );
 
   if (!response.ok) {
-    if (response.status === 404) {
-      return null;
-    }
+  if (response.status === 401) {
+    localStorage.clear();
+    window.location.replace("/login");
 
-    throw new Error(
-      "Failed to fetch client"
-    );
+    throw new Error("Session expired or account inactive");
   }
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  throw new Error(
+    "Failed to fetch client"
+  );
+}
 
   const text = await response.text();
 
