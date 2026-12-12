@@ -21,83 +21,119 @@ export default function ClientDashboardPage() {
   const [reportCounts, setReportCounts] = useState<any>(null);
   const router = useRouter();
 
-  useEffect(() => {
-    const storedName =
-      localStorage.getItem("name") || "Client";
+  
+useEffect(() => {
+  const storedName =
+    localStorage.getItem("name") || "Client";
 
-    setName(storedName);
+  setName(storedName);
 
-    
-    
-const loadData = async () => {
-  try {
-    const userId = Number(
-      localStorage.getItem("userId")
-    );
+  let isMounted = true;
+  let isRefreshing = false;
 
-    const clientData =
-      await getClientByUserId(userId);
+  const loadData = async (isInitialLoad = false) => {
+    // Avoid overlapping requests
+    if (isRefreshing) return;
 
-    setClient(clientData);
-
-    // First request: get total count and latest 5 reports
-    const reportData =
-      await getSubmittedReportsByClientId(
-        clientData.id,
-        0,
-        5
-      );
-
-    setReports(reportData.content || []);
-    setReportCounts(reportData);
-
-    // Fetch remaining pages to calculate accurate status counts
-    const totalPages = reportData.totalPages || 1;
-
-    const remainingRequests = [];
-
-    for (let page = 1; page < totalPages; page++) {
-      remainingRequests.push(
-        getSubmittedReportsByClientId(
-          clientData.id,
-          page,
-          5
-        )
-      );
+    // Skip background refresh when tab is inactive
+    if (
+      !isInitialLoad &&
+      document.visibilityState !== "visible"
+    ) {
+      return;
     }
 
-    const remainingPages =
-      await Promise.all(remainingRequests);
+    isRefreshing = true;
 
-    const allReports = [
-      ...(reportData.content || []),
-      ...remainingPages.flatMap(
-        (pageData) => pageData.content || []
-      ),
-    ];
+    try {
+      const userId = Number(
+        localStorage.getItem("userId")
+      );
 
-    setReportCounts({
-      ...reportData,
-      totalElements: reportData.totalElements,
-      normalReports: allReports.filter(
-        (r) => r.status === "NORMAL"
-      ).length,
-      observationReports: allReports.filter(
-        (r) => r.status === "OBSERVATION"
-      ).length,
-      incidentReports: allReports.filter(
-        (r) => r.status === "INCIDENT"
-      ).length,
-    });
+      if (!userId) return;
 
-  } catch (error) {
-    console.error(error);
-  }
-};
+      const clientData =
+        await getClientByUserId(userId);
 
-loadData();
+      if (!isMounted) return;
 
-  }, []);
+      // First request: latest 5 reports and total count
+      const reportData =
+        await getSubmittedReportsByClientId(
+          clientData.id,
+          0,
+          5
+        );
+
+      // Fetch remaining pages for accurate status counts
+      const totalPages = reportData.totalPages || 1;
+
+      const remainingRequests = [];
+
+      for (let page = 1; page < totalPages; page++) {
+        remainingRequests.push(
+          getSubmittedReportsByClientId(
+            clientData.id,
+            page,
+            5
+          )
+        );
+      }
+
+      const remainingPages =
+        await Promise.all(remainingRequests);
+
+      if (!isMounted) return;
+
+      const allReports = [
+        ...(reportData.content || []),
+        ...remainingPages.flatMap(
+          (pageData) => pageData.content || []
+        ),
+      ];
+
+      // Update UI after all requests succeed
+      setClient(clientData);
+      setReports(reportData.content || []);
+
+      setReportCounts({
+        ...reportData,
+        totalElements: reportData.totalElements,
+        normalReports: allReports.filter(
+          (r) => r.status === "NORMAL"
+        ).length,
+        observationReports: allReports.filter(
+          (r) => r.status === "OBSERVATION"
+        ).length,
+        incidentReports: allReports.filter(
+          (r) => r.status === "INCIDENT"
+        ).length,
+      });
+
+    } catch (error) {
+      console.error(
+        "Client dashboard refresh failed:",
+        error
+      );
+    } finally {
+      isRefreshing = false;
+    }
+  };
+
+  // Initial load
+  loadData(true);
+
+  // Background refresh every 30 seconds
+  const intervalId = setInterval(() => {
+    loadData();
+  }, 30000);
+
+  return () => {
+    isMounted = false;
+    clearInterval(intervalId);
+  };
+}, []);
+
 
   // notification useEffect 
 
