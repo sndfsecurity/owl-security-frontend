@@ -23,28 +23,48 @@ export default function DashboardPage() {
   const [clients, setClients] = useState<any[]>([]);
   const [recentClients, setRecentClients] = useState<any[]>([]);
 
-  useEffect(() => {
-    const loadDashboard = async () => {
-      try {
-             
-        const [data, reportData, clientsData] = await Promise.all([
-          getDashboardData(),
-          getRecentReports(),
-          getClients(),
-        ]);
+  
+useEffect(() => {
+  let isMounted = true;
+  let isRefreshing = false;
 
-        setStats(data);
-        setRecentReports(Array.isArray(reportData) ? reportData : []);
-        setClients(clientsData);
-        setRecentClients(clientsData.slice(0, 5));
+  const loadDashboard = async () => {
+    if (isRefreshing || document.visibilityState !== "visible") {
+      return;
+    }
 
-      } catch (error) {
-        console.error(error);
-      }
-    };
+    isRefreshing = true;
 
-    loadDashboard();
-  }, []);
+    try {
+      const [data, reportData, clientsData] = await Promise.all([
+        getDashboardData(),
+        getRecentReports(),
+        getClients(),
+      ]);
+
+      if (!isMounted) return;
+
+      setStats(data);
+      setRecentReports(Array.isArray(reportData) ? reportData : []);
+      setClients(clientsData);
+      setRecentClients(clientsData.slice(0, 5));
+    } catch (error) {
+      console.error("Dashboard refresh failed:", error);
+    } finally {
+      isRefreshing = false;
+    }
+  };
+
+  loadDashboard();
+
+  const intervalId = setInterval(loadDashboard, 30000);
+
+  return () => {
+    isMounted = false;
+    clearInterval(intervalId);
+  };
+}, []);
+
 
   const getClientName = (clientId: number) => {
     const client = clients.find((c) => c.id === clientId);
