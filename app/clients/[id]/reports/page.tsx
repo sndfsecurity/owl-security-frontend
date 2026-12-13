@@ -3,7 +3,7 @@
 
 import NotesViewer from "@/components/NotesViewer";
 import { useEffect, useState, useRef } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { FiDownload } from "react-icons/fi";
 import { getClientById } from "@/services/clientService";
@@ -130,6 +130,7 @@ const truncateNotesHtml = (
 };
 
 export default function ClientReportsPage() {
+const router = useRouter();
 const params = useParams();
 const searchParams = useSearchParams();
 const pendingNotificationReportId = useRef<number | null>(null);
@@ -1256,37 +1257,57 @@ const handleFormFocusCapture = (
 
       {/* Header */}
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8">
-          <div>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-800">
-              {client?.companyName || "Client"} Reports
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Manage and monitor client reports
-            </p>
-          </div>
+        
+{/* Header */}
 
-          <button
-           onClick={() => {
-              if (showForm) {
-                setShowForm(false);
-              } else {
-                handleStartNewReport();
-              }
-            }}
+    <div className="mb-6 sm:mb-8">
 
-            className={`
-              px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-semibold text-sm sm:text-base
-              transition-all duration-300 shadow-lg hover:shadow-xl active:scale-95
-              ${showForm 
-                ? 'bg-red-500 hover:bg-red-600 text-white' 
-                : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white'
-              }
-            `}
-          >
-            {showForm ? '✕ Close Form' : '+ Create Report'}
-          </button>
+      {/* Back Button */}
+      <button
+        type="button"
+        onClick={() => router.push("/clients")}
+       className="mb-4 inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm transition-colors hover:bg-blue-100 hover:border-blue-300 active:scale-95"
+      >
+        <span aria-hidden="true">←</span>
+        Back to Clients
+      </button>
+
+      {/* Existing Header Content */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+
+        <div>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-800">
+            {client?.companyName || "Client"} Reports
+          </h1>
+
+          <p className="text-sm text-slate-500 mt-1">
+            Manage and monitor client reports
+          </p>
         </div>
+
+        <button
+          onClick={() => {
+            if (showForm) {
+              setShowForm(false);
+            } else {
+              handleStartNewReport();
+            }
+          }}
+          className={`
+            px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-semibold text-sm sm:text-base
+            transition-all duration-300 shadow-lg hover:shadow-xl active:scale-95
+            ${showForm
+              ? 'bg-red-500 hover:bg-red-600 text-white'
+              : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white'
+            }
+          `}
+        >
+          {showForm ? '✕ Close Form' : '+ Create Report'}
+        </button>
+
+      </div>
+    </div>
+
 
         {/* Create Report Form */}
         {showForm && (
